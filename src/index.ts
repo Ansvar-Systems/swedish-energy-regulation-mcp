@@ -33,6 +33,7 @@ import {
   getRecordCounts,
   getRegulationCountByRegulator,
 } from "./db.js";
+import { buildCitation } from "./utils/citation.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -272,7 +273,7 @@ function makeMeta() {
 function textContent(data: unknown) {
   const payload =
     data !== null && typeof data === "object" && !Array.isArray(data)
-      ? { ...(data as Record<string, unknown>), ...makeMeta() }
+      ? { ...(data as unknown as Record<string, unknown>), ...makeMeta() }
       : { data, ...makeMeta() };
   return {
     content: [
@@ -327,7 +328,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (!regulation) {
           return errorContent(`Regulation not found: ${parsed.reference}`);
         }
-        return textContent(regulation);
+        const _citation = buildCitation(
+          parsed.reference,
+          (regulation as unknown as Record<string, unknown>).title as string || parsed.reference,
+          "se_energy_get_regulation",
+          { reference: parsed.reference },
+        );
+        return textContent({ ...regulation as unknown as Record<string, unknown>, _citation });
       }
 
       case "se_energy_search_grid_codes": {
@@ -346,7 +353,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (!code) {
           return errorContent(`Grid code not found: ID ${parsed.document_id}`);
         }
-        return textContent(code);
+        const _citation = buildCitation(
+          String(parsed.document_id),
+          (code as unknown as Record<string, unknown>).title as string || `Grid Code ${parsed.document_id}`,
+          "se_energy_get_grid_code",
+          { document_id: String(parsed.document_id) },
+        );
+        return textContent({ ...code as unknown as Record<string, unknown>, _citation });
       }
 
       case "se_energy_search_decisions": {
